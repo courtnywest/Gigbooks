@@ -84,7 +84,7 @@ export type SyncDb = {
   updateConnection(id: string, patch: Record<string, unknown>): Promise<void>;
 };
 
-export type Connection = { id: string; user_id: string; access_token: string; sync_cursor: string | null };
+export type Connection = { id: string; user_id: string; plaid_access_token: string; sync_cursor: string | null };
 
 export type SyncResult = { connectionId: string; added: number; modified: number; removed: number; error?: string };
 
@@ -104,7 +104,7 @@ export async function syncConnection(conn: Connection, plaid: PlaidCall, db: Syn
     try {
       let hasMore = true;
       while (hasMore) {
-        const page = await plaid("/transactions/sync", { access_token: conn.access_token, cursor, count: 500 });
+        const page = await plaid("/transactions/sync", { access_token: conn.plaid_access_token, cursor, count: 500 });
         added.push(...(page.added ?? []));
         modified.push(...(page.modified ?? []));
         removed.push(...(page.removed ?? []).map((r: any) => String(r.transaction_id)));

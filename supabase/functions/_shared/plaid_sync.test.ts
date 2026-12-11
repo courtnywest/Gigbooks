@@ -26,7 +26,7 @@ function fakeDb() {
 const T = (id: string, amount: number, extra: Record<string, unknown> = {}) =>
   ({ transaction_id: id, account_id: "acc1", amount, date: "2026-12-01", name: "NAME " + id, merchant_name: "M" + id, pending: false, personal_finance_category: { primary: "INCOME" }, ...extra });
 
-const conn = { id: "c1", user_id: "u1", access_token: "access-sandbox-x", sync_cursor: null };
+const conn = { id: "c1", user_id: "u1", plaid_access_token: "access-sandbox-x", sync_cursor: null };
 
 Deno.test("base URL follows PLAID_ENV, defaulting to sandbox", () => {
   assertEquals(plaidBaseUrl(undefined), "https://sandbox.plaid.com");

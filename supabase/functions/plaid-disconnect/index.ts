@@ -13,12 +13,12 @@ Deno.serve(async (req) => {
     if (typeof connectionId !== "string") return json({ error: "Missing connection." }, 400);
 
     const { data: conn } = await admin.from("bank_connections")
-      .select("id, user_id, access_token").eq("id", connectionId).maybeSingle();
+      .select("id, user_id, plaid_access_token").eq("id", connectionId).maybeSingle();
     // Only the owner can disconnect their bank.
     if (!conn || conn.user_id !== user.id) return json({ error: "Bank connection not found." }, 404);
 
     try {
-      await plaid("/item/remove", { access_token: conn.access_token });
+      await plaid("/item/remove", { access_token: conn.plaid_access_token });
     } catch (e) {
       // Already gone at Plaid (or the login expired): still remove it here.
       console.error("item/remove", e);

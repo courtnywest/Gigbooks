@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     if (!(await isPro(ownerId))) return json({ error: "This is a Pro feature." }, 402);
 
     const { data: conns, error } = await admin.from("bank_connections")
-      .select("id, user_id, access_token, sync_cursor").eq("user_id", ownerId);
+      .select("id, user_id, plaid_access_token, sync_cursor").eq("user_id", ownerId);
     if (error) throw error;
 
     const results = [];

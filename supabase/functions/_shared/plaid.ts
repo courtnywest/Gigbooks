@@ -42,13 +42,13 @@ export async function isPro(userId: string) {
 }
 
 // Can this signed-in person change the books owned by ownerId?
-// Owner always; Full Access collaborators too; Read Only never.
-export async function canWrite(user: { id: string; email?: string | null }, ownerId: string) {
+// Same rule as the database's has_account_write_access: the owner, or an
+// active Full Access collaborator. Read Only never.
+export async function canWrite(user: { id: string }, ownerId: string) {
   if (user.id === ownerId) return true;
-  if (!user.email) return false;
   const { data } = await admin.from("account_collaborators")
-    .select("id").eq("owner_id", ownerId).eq("status", "active").neq("role", "read_only")
-    .ilike("invited_email", user.email).limit(1);
+    .select("id").eq("owner_id", ownerId).eq("collaborator_id", user.id)
+    .eq("status", "active").eq("role", "full_access").limit(1);
   return !!(data && data.length);
 }
 

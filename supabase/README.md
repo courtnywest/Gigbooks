@@ -112,7 +112,8 @@ It creates:
 - `bank_connections`: holds Plaid access tokens. Locked: the browser can't read, add, change or delete rows. Only the functions below can.
 - `bank_connection_status`: what the app shows about each bank (name, status, last sync). No secrets.
 - `bank_transactions`: imported transactions. People with access can approve or dismiss them; nobody can edit the bank's amounts, dates or names, or add fake ones, from the browser. If an approved income or expense is later deleted, its bank transaction goes back to review.
-- Owners and Full Access collaborators can review; Read Only collaborators can only look. Collaborators are matched by the email they were invited with.
+- Owners and Full Access collaborators can review; Read Only collaborators can only look (the same `has_account_access` / `has_account_write_access` rules as the rest of the books).
+- Disconnecting a bank keeps transactions you already approved or dismissed.
 
 ### Deploy the functions
 ```bash

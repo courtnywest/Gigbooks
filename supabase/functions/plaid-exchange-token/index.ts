@@ -22,12 +22,12 @@ Deno.serve(async (req) => {
     const { data: conn, error } = await admin.from("bank_connections").upsert({
       user_id: user.id,
       plaid_item_id: ex.item_id,
-      access_token: ex.access_token,
+      plaid_access_token: ex.access_token,
       institution_id: institutionId,
       institution_name: institutionName,
       status: "active",
       error_code: null,
-    }, { onConflict: "plaid_item_id" }).select("id, user_id, access_token, sync_cursor").single();
+    }, { onConflict: "plaid_item_id" }).select("id, user_id, plaid_access_token, sync_cursor").single();
     if (error) throw error;
 
     // Transactions are often not ready the moment a bank connects; that's fine,

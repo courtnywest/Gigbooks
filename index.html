@@ -6057,7 +6057,9 @@ table.m-cards td .empty-state{width:100%;}
         if(exErr){ showToast("Couldn't finish connecting your bank.", true); return; }
         track("bank_connection_completed");
         await refreshBankConnections();
-        showToast(`Connected${exData && exData.institutionName ? " to " + exData.institutionName : ""}.`);
+        await reloadBankTransactions();
+        const firstBatch = exData && exData.added ? ` ${exData.added} transaction${exData.added===1?"":"s"} ready to review.` : " Transactions can take a few minutes to arrive; use Sync now to check.";
+        showToast(`Connected${exData && exData.institutionName ? " to " + exData.institutionName : ""}.${firstBatch}`);
       },
       onExit: () => {}
     });
@@ -6253,15 +6255,23 @@ table.m-cards td .empty-state{width:100%;}
     }
   });
 
+  async function reloadBankTransactions(){
+    const { data: txnRows } = await sb.from("bank_transactions").select("*").eq("user_id", workspaceOwnerId()).order("date", { ascending:false });
+    state.bankTransactions = (txnRows||[]).map(r=>({ id:r.id, bankConnectionId:r.bank_connection_id, date:r.date, amount:Number(r.amount), merchantName:r.merchant_name||"", description:r.description||"", plaidCategory:r.plaid_category||"", status:r.status, matchedIncomeId:r.matched_income_id||null, matchedExpenseId:r.matched_expense_id||null }));
+    try{ renderBankPage(); }catch(e){}
+    try{ renderAttentionLists(); }catch(e){}
+  }
+
   const bankSyncNowBtn = document.getElementById("bankSyncNowBtn");
   if(bankSyncNowBtn) bankSyncNowBtn.addEventListener("click", async ()=>{
     bankSyncNowBtn.disabled = true;
-    const { data, error } = await sb.functions.invoke("plaid-sync-transactions", { body:{} });
+    const { data, error } = await sb.functions.invoke("plaid-sync-transactions", { body:{ ownerId: workspaceOwnerId() } });
     bankSyncNowBtn.disabled = false;
     if(error){ showToast("Couldn't sync your bank right now.", true); return; }
-    const { data: txnRows } = await sb.from("bank_transactions").select("*").eq("user_id", workspaceOwnerId()).order("date", { ascending:false });
-    state.bankTransactions = (txnRows||[]).map(r=>({ id:r.id, bankConnectionId:r.bank_connection_id, date:r.date, amount:Number(r.amount), merchantName:r.merchant_name||"", description:r.description||"", plaidCategory:r.plaid_category||"", status:r.status, matchedIncomeId:r.matched_income_id||null, matchedExpenseId:r.matched_expense_id||null }));
-    renderBankPage();
+    await reloadBankTransactions();
+    await refreshBankConnections();
+    const failed = (data && Array.isArray(data.results)) ? data.results.filter(r=>r.error).length : 0;
+    if(failed){ showToast(failed === 1 ? "One bank needs reconnecting. Open Connected Accounts to fix it." : `${failed} banks need reconnecting. Open Connected Accounts to fix them.`, true); return; }
     const totalAdded = (data && Array.isArray(data.results)) ? data.results.reduce((a,r)=>a+(r.added||0), 0) : 0;
     showToast(totalAdded ? `Synced ${totalAdded} transaction${totalAdded===1?"":"s"}.` : "Up to date — nothing new.");
   });
@@ -13315,9 +13325,11 @@ table.m-cards td .empty-state{width:100%;}
     if(!dc) return;
     const id = dc.dataset.disconnectBank;
     dc.disabled = true;
-    const { error } = await sb.rpc("disconnect_bank", { connection_id: id });
-    if(error){ dc.disabled = false; showToast("Couldn't disconnect that account.", true); return; }
+    const { data: dcData, error } = await sb.functions.invoke("plaid-disconnect", { body:{ connectionId: id } });
+    if(error || !dcData || !dcData.ok){ dc.disabled = false; showToast("Couldn't disconnect that account.", true); return; }
     state.bankConnections = state.bankConnections.filter(a=>a.id!==id);
+    state.bankTransactions = state.bankTransactions.filter(t=>!(t.bankConnectionId===id && t.status==="unclassified"));
+    try{ renderBankPage(); }catch(e){}
     const list = document.getElementById("connectedAccountsList");
     if(list) list.outerHTML = renderConnectedAccountsHtml();
     const note = document.getElementById("bankNoConnectionNote");

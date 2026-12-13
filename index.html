@@ -13,7 +13,7 @@
 <title>GigBooks</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <style>
 /* ============================================================
@@ -1990,6 +1990,82 @@ table.m-cards td .empty-state{width:100%;}
 .status.final{color:var(--green-800);} .status.final .sdot{background:var(--green-700);}
 @media (min-width:721px){
   #view-invoices .tbl-scroll{overflow-y:hidden;}
+}
+
+/* ============================================================
+   Glow up: deep green + electric lime, bold rounded type.
+   The last layer, so it wins over everything above it.
+   ============================================================ */
+:root{
+  --green-900:#0B2416;
+  --green-800:#123821;
+  --green-700:#1E4D2E;
+  --green-600:#2C6340;
+  --lime:#C6F36B;
+  --lime-soft:#EEF9D6;
+  --cream-50:#F4F2EA;
+  --cream-100:#ECE9DF;
+  --cream-200:#E4E0D3;
+  --line:#E6E2D6;
+  --ink-900:#15201A;
+  --ink-700:#3F4A42;
+  --ink-500:#5C665E;
+  --radius-lg:22px;
+  --radius-md:16px;
+  --shadow-card:0 1px 2px rgba(18,56,33,0.04), 0 10px 28px -18px rgba(18,56,33,0.18);
+  --font-serif:'Plus Jakarta Sans','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --font-sans:'Plus Jakarta Sans','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+}
+body{background:var(--cream-50);letter-spacing:-0.01em;}
+
+/* Headings: bold and confident instead of quiet serif */
+h1,h2,h3,
+.topbar .titles h1,.chart-card .ch-head h3,.attn-head h3,.feature-card h3{font-family:var(--font-sans);font-weight:800;letter-spacing:-0.025em;}
+.topbar .titles h1{font-size:32px;}
+.topbar .titles p{color:var(--ink-500);font-style:normal;font-family:var(--font-sans);}
+#greetingSub{font-style:normal;font-family:var(--font-sans);font-size:16px;}
+
+/* Cards: white, rounder, no hard borders */
+.card{background:var(--white);border:none;border-radius:var(--radius-lg);box-shadow:var(--shadow-card);}
+
+/* Every big number gets the same bold voice */
+.hs-value,.sc-value,.stat-card .value,.chart-card .ch-value,.goal-big b{font-family:var(--font-sans);font-weight:800;letter-spacing:-0.03em;}
+
+/* Home: the hero becomes the deep green "you made" card */
+.home-hero{background:var(--green-800);color:var(--white);border-radius:28px;}
+.home-hero .hh-label{color:var(--lime);}
+.home-hero .hh-value{font-family:var(--font-sans);font-weight:800;color:var(--white);letter-spacing:-0.04em;}
+.home-hero .hh-value.neg{color:#FFB4A6;}
+.home-hero .hh-sub{color:#C9D6CC;}
+.home-hero .hh-link{color:var(--lime);}
+.home-stat .hs-ic{background:var(--lime-soft);color:var(--green-800);}
+.hs-goal .cl-bar span,.cl-bar span{background:var(--green-800);}
+.period-pick{background:var(--white);box-shadow:var(--shadow-card);}
+.period-pick button.on{background:var(--green-800);color:var(--lime);box-shadow:none;}
+
+/* Buttons: deep green with a lime glow on hover */
+.btn-primary{background:var(--green-800);color:var(--white);font-weight:700;}
+.btn-primary:hover{background:var(--green-900);box-shadow:0 0 0 3px rgba(198,243,107,.55);}
+.btn-primary svg{color:var(--lime);}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline-color:var(--green-600);}
+
+/* Navigation: active tab is deep green with lime icon */
+.nav-item.active,.nav-item.active:hover{background:var(--green-800);color:var(--white);}
+.nav-item.active svg{color:var(--lime);}
+.nav-item{font-weight:600;}
+@media (min-width:721px){
+  .sidebar{background:var(--white);box-shadow:1px 0 0 var(--line);}
+  .brand .word{font-weight:800;letter-spacing:.12em;color:var(--green-800);}
+}
+.profile .avatar{background:var(--green-800);color:var(--lime);font-weight:800;}
+
+@media (max-width:720px){
+  .brand{background:rgba(244,242,234,.92);}
+  .topbar .titles h1{font-size:26px;}
+  .home-hero{border-radius:24px;}
+  .nav-item.active{background:transparent;color:var(--green-800);}
+  .nav-item.active svg{color:var(--green-800);}
+  .nav-item.active::after{content:"";display:block;width:18px;height:4px;border-radius:2px;background:var(--lime);margin-top:1px;}
 }
 
 </style>

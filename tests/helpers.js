@@ -46,7 +46,7 @@ async function openApp(overrides = {}, viewport = { width:1280, height:900 }, op
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.clock.setFixedTime(TODAY);
+  await page.clock.setFixedTime(opts.now || TODAY);
   if(opts.init) await page.addInitScript(opts.init);
   await page.goto("file://" + path.join(ROOT, "index.html"));
   if(!fx.loggedOut) await page.waitForSelector("#page-app.active"); else await page.waitForSelector("#page-landing.active");

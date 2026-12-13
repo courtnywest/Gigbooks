@@ -2068,6 +2068,42 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
   .nav-item.active::after{content:"";display:block;width:18px;height:4px;border-radius:2px;background:var(--lime);margin-top:1px;}
 }
 
+/* Glow up features: hero sparkline, deals on Home, monthly Wrapped, cheers */
+.hh-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.hh-chip{font-size:12px;font-weight:700;background:var(--lime);color:var(--green-800);padding:5px 10px;border-radius:999px;white-space:nowrap;}
+.hh-chip.down{background:#FFD9CF;color:#7A2A1A;}
+.hh-spark{margin-top:16px;color:var(--lime);}
+.hh-spark svg{display:block;width:100%;height:64px;overflow:visible;}
+.hh-spark-labels{display:flex;justify-content:space-between;font-size:11px;color:#9FB5A5;margin-top:6px;}
+.hd-head{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 10px;}
+.hd-head h2{margin:0;font-size:20px;}
+.hd-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px;}
+.hd-card{appearance:none;border:none;font:inherit;color:inherit;text-align:left;cursor:pointer;padding:16px;display:flex;flex-direction:column;gap:6px;min-height:44px;transition:transform .15s,box-shadow .15s;}
+.hd-card:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(18,56,33,.06),0 14px 30px -18px rgba(18,56,33,.3);}
+.hd-av{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;margin-bottom:4px;}
+.hd-name{font-weight:700;font-size:15px;line-height:1.25;}
+.hd-what{font-size:12.5px;color:var(--ink-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hd-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:6px;flex-wrap:wrap;}
+.hd-foot b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;}
+.hd-stage{font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:#EDEAE0;color:var(--ink-700);white-space:nowrap;}
+.hd-stage.st-signed{background:#DDF1E1;color:#1F5A30;} .hd-stage.st-delivered{background:#FBEBC8;color:#7A5410;}
+.hd-stage.st-negotiating,.hd-stage.st-pitched{background:#E3ECF8;color:#234A78;}
+.hw-card{display:flex;align-items:center;gap:12px;background:var(--lime);padding:14px 16px 14px 20px;margin-bottom:14px;}
+.hw-text{flex:1;display:flex;flex-direction:column;gap:2px;color:var(--green-800);} .hw-text b{font-size:16px;font-weight:800;} .hw-text span{font-size:13px;color:#2C4A33;}
+.hw-x{appearance:none;border:none;background:none;font-size:22px;line-height:1;color:var(--green-800);width:44px;height:44px;border-radius:12px;cursor:pointer;}
+.hw-x:hover{background:rgba(18,56,33,.08);}
+.wrapped.mw{background:var(--green-800);color:#fff;border-radius:22px;padding:26px;}
+.wrapped.mw .wr-kicker{color:var(--lime);} .wrapped.mw .wr-big{color:#fff;font-family:var(--font-sans);font-weight:800;}
+.wrapped.mw .wr-sub{color:#C9D6CC;font-style:normal;font-family:var(--font-sans);} .wrapped.mw .wr-grid span{color:var(--lime);} .wrapped.mw .wr-grid b{color:#fff;}
+.mw-hide{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:14px;font-weight:600;color:var(--ink-700);cursor:pointer;min-height:44px;}
+.giggy-cheer{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:120;display:flex;align-items:center;gap:10px;background:var(--green-800);color:#fff;
+  padding:12px 18px 12px 12px;border-radius:999px;box-shadow:0 12px 30px -10px rgba(18,56,33,.5);font-size:14px;max-width:calc(100vw - 32px);transition:opacity .25s,transform .25s;}
+.giggy-cheer b{color:var(--lime);} .giggy-cheer.on{opacity:1;transform:translate(-50%,0);}
+.confetti-layer{position:fixed;inset:0;pointer-events:none;z-index:119;}
+@media (max-width:900px){ .hd-grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+@media (max-width:720px){ .giggy-cheer{bottom:calc(150px + env(safe-area-inset-bottom));} .hw-card{padding:12px 8px 12px 16px;} }
+@media (prefers-reduced-motion: reduce){ .giggy-cheer,.hd-card{transition:none;} }
+
 </style>
 </head>
 <body>
@@ -2637,6 +2673,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
       </div>
 
       <div id="homeSnapshot"></div>
+      <div id="homeWrapped"></div>
+      <div id="homeDeals"></div>
       <div id="ovNudges"></div>
       <div id="ovInsight"></div>
       <div id="homeSafe"></div>
@@ -6245,6 +6283,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
       const { error: updErr } = await dbUpdate("bank_transactions", id, { status:"matched", matched_income_id:data.id });
       if(updErr) return;
       t.status = "matched"; t.matchedIncomeId = data.id;
+      if(!opts.silent) celebratePayment(data.source, Number(data.amount));
     } else {
       const { data, error } = await dbInsert("expenses", {
         user_id: workspaceOwnerId(), date: t.date, description: t.merchantName || t.description || "Bank transaction",
@@ -6520,6 +6559,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
         state.income.unshift({ id:incomeRow.id, date:incomeRow.date, source:incomeRow.source, glyph:incomeRow.glyph, type:incomeRow.type, status:incomeRow.status, amount:Number(incomeRow.amount), projectId:null });
         renderIncomeTable(); renderStats();
         showToast(`Logged ${money(inv.total)} as income from ${inv.clientName}.`);
+        celebratePayment(inv.clientName, inv.total);
       }
     }
   });
@@ -6631,6 +6671,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
       });
       if(error) return false;
       state.income.unshift({ id:created.id, date:created.date, source:created.source, glyph:created.glyph, type:created.type, status:created.status, amount:Number(created.amount), projectId:created.project_id||null });
+      if(created.status === "received") celebratePayment(created.source, Number(created.amount));
       track("first_transaction_added", { source:"manual" });
     }
     renderIncomeTable(); renderStats();
@@ -10859,12 +10900,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     if(document.fonts && document.fonts.ready) await document.fonts.ready;
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
     const x = c.getContext("2d");
-    x.fillStyle = "#1E3320"; x.fillRect(0,0,1080,1350);
-    const g = x.createRadialGradient(1080,0,0,1080,0,900); g.addColorStop(0,"rgba(169,188,156,.35)"); g.addColorStop(1,"rgba(169,188,156,0)");
+    x.fillStyle = "#123821"; x.fillRect(0,0,1080,1350);
+    const g = x.createRadialGradient(1080,0,0,1080,0,900); g.addColorStop(0,"rgba(198,243,107,.18)"); g.addColorStop(1,"rgba(198,243,107,0)");
     x.fillStyle = g; x.fillRect(0,0,1080,1350);
-    x.fillStyle = "#A9BC9C"; x.font = "600 30px Inter, Arial, sans-serif"; x.fillText(`${w.year} · ${who.toUpperCase()} WRAPPED`, 90, 170);
-    x.fillStyle = "#F5F3ED"; x.font = "500 150px Newsreader, Georgia, serif"; x.fillText(money(w.total).replace(/\.\d\d$/,""), 84, 340);
-    x.fillStyle = "#C7D2BC"; x.font = "italic 400 42px Newsreader, Georgia, serif"; x.fillText(`earned across ${w.entries} payment${w.entries===1?"":"s"}`, 90, 410);
+    x.fillStyle = "#C6F36B"; x.font = "700 30px 'Plus Jakarta Sans', Inter, Arial, sans-serif"; x.fillText(`${w.year} · ${who.toUpperCase()} WRAPPED`, 90, 170);
+    x.fillStyle = "#FFFFFF"; x.font = "800 150px 'Plus Jakarta Sans', Inter, Arial, sans-serif"; x.fillText(money(w.total).replace(/\.\d\d$/,""), 84, 340);
+    x.fillStyle = "#C9D6CC"; x.font = "500 42px 'Plus Jakarta Sans', Inter, Arial, sans-serif"; x.fillText(`earned across ${w.entries} payment${w.entries===1?"":"s"}`, 90, 410);
     const rows = [["Your era", w.era], ["Best month", w.bestMonth], ["Top payer", w.brands[0] && w.brands[0][0]], ["Written off", money(w.written).replace(/\.\d\d$/,"")]].filter(r=>r[1]);
     rows.forEach((r,i)=>{
       const y = 560 + i*150;
@@ -11079,14 +11120,21 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
       trend = `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "↑" : "↓"} ${Math.abs(d)}%</span> vs. ${r.prevLabel}`;
     }
     const s = safeToSpend(), gp = goalProgress();
+    let trendChip = "";
+    // Celebrate wins only: early in a month a partial month always looks "down".
+    if(prev.moneyIn > 0 && cur.moneyIn > prev.moneyIn){
+      const d = Math.round((cur.moneyIn - prev.moneyIn) / prev.moneyIn * 100);
+      trendChip = `<span class="hh-chip">+${d}% money in vs. ${escapeHtml(r.prevLabel)}</span>`;
+    }
     const arrowIn = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M7 9v8h8"/></svg>`;
     const arrowOut = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
     wrap.innerHTML = `
       <div class="period-pick" role="tablist" aria-label="Period">${Object.entries(HOME_PERIODS).map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===homePeriod}" data-home-period="${k}" class="${k===homePeriod?"on":""}">${l}</button>`).join("")}</div>
       <div class="card home-hero">
-        <div class="hh-label">Your business profit</div>
+        <div class="hh-top"><div class="hh-label">Your business profit</div>${trendChip}</div>
         <div class="hh-value ${cur.profit < 0 ? "neg" : ""}">${cur.profit < 0 ? "−" : ""}${wholeMoney(Math.abs(cur.profit))}</div>
         <div class="hh-sub">${empty ? "Add your first income or expense and this fills in." : "What you've earned after business expenses, before taxes."}</div>
+        ${sparklineHtml()}
       </div>
       <div class="home-pair">
         <div class="card home-stat in"><div class="hs-top"><span class="hs-ic">${arrowIn}</span><span class="hs-label">Money In</span></div>
@@ -11110,6 +11158,205 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
           <div class="hh-sub">Your profit isn't the same as money in the bank. Tell us what's in your account and we'll hold back taxes and bills for you.</div></div>
         <button type="button" class="btn-primary" data-safe-setup="1">Set it up</button>
       </div>`;
+    renderHomeDeals();
+    renderHomeWrapped();
+  }
+
+  /* ---------- Glow up: sparkline, deals on Home, monthly Wrapped, celebrations ---------- */
+  function receivedByMonth(n){
+    const t = startOfToday(), out = [];
+    for(let i = n - 1; i >= 0; i--){
+      const d = new Date(t.getFullYear(), t.getMonth() - i, 1);
+      const k = isoLocal(d).slice(0,7);
+      out.push({ key:k, label:d.toLocaleDateString("en-US", { month:"short" }),
+        total: state.income.filter(r=>r.status === "received" && String(r.date).startsWith(k)).reduce((a,r)=>a + r.amount, 0) });
+    }
+    return out;
+  }
+  // A small line of money in over the last six months, drawn in the hero.
+  function sparklineHtml(){
+    const pts = receivedByMonth(6);
+    if(pts.filter(p=>p.total > 0).length < 2) return "";
+    const W = 600, H = 64, pad = 6, max = Math.max(...pts.map(p=>p.total)) || 1;
+    const xy = pts.map((p, i)=>[pad + i * (W - pad*2) / (pts.length - 1), H - pad - (p.total / max) * (H - pad*2)]);
+    const d = xy.map((q, i)=>`${i ? "L" : "M"}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(" ");
+    const last = xy[xy.length - 1];
+    const label = "Money in, last 6 months: " + pts.map(p=>`${p.label} ${wholeMoney(p.total)}`).join(", ");
+    return `<div class="hh-spark"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(label)}">
+      <path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>
+      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="5" fill="currentColor"></circle></svg>
+      <div class="hh-spark-labels" aria-hidden="true"><span>${pts[0].label}</span><span>Money in, last 6 months</span><span>${pts[pts.length-1].label}</span></div></div>`;
+  }
+
+  // Brand deals, front and center on Home: the ones still in progress.
+  const DEAL_TINTS = [["#F9D9C9","#8A3B1C"],["#D6E4F5","#234A78"],["#E6DDF7","#4B2F7A"],["#FBEBC8","#7A5410"],["#D9F0E0","#1F5A30"],["#F7D6E3","#7A2449"]];
+  function dealTint(name){ let h = 0; for(const ch of String(name||"")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return DEAL_TINTS[h % DEAL_TINTS.length]; }
+  function renderHomeDeals(){
+    const wrap = document.getElementById("homeDeals");
+    if(!wrap) return;
+    const order = PIPELINE_STAGES.map(st=>st.key);
+    const deals = state.pipelineDeals.filter(d=>d.stage !== "paid")
+      .sort((a,b)=>(order.indexOf(b.stage) - order.indexOf(a.stage)) || ((b.estimatedValue||0) - (a.estimatedValue||0)));
+    if(!deals.length){ wrap.innerHTML = ""; return; }
+    const stageLabel = k => { const st = PIPELINE_STAGES.find(x=>x.key === k); return st ? st.label.split(":")[0] : k; };
+    wrap.innerHTML = `<div class="hd-head"><h2>Brand deals</h2><button type="button" class="hh-link" data-home-deals="1">See all${deals.length > 4 ? ` ${deals.length}` : ""}</button></div>
+      <div class="hd-grid">${deals.slice(0,4).map(d=>{
+        const [bg, fg] = dealTint(d.brandName);
+        return `<button type="button" class="card hd-card" data-home-deals="1" aria-label="${escapeHtml(d.brandName || "Deal")}, ${escapeHtml(stageLabel(d.stage))}${d.estimatedValue ? ", " + wholeMoney(d.estimatedValue) : ""}">
+          <span class="hd-av" style="background:${bg};color:${fg}" aria-hidden="true">${escapeHtml((d.brandName || "?").trim().charAt(0).toUpperCase())}</span>
+          <span class="hd-name">${escapeHtml(d.brandName || "New deal")}</span>
+          ${d.deliverable ? `<span class="hd-what">${escapeHtml(d.deliverable)}</span>` : ""}
+          <span class="hd-foot"><b>${d.estimatedValue ? wholeMoney(d.estimatedValue) : "No amount yet"}</b><span class="hd-stage st-${escapeHtml(d.stage)}">${escapeHtml(stageLabel(d.stage))}</span></span>
+        </button>`; }).join("")}</div>`;
+  }
+
+  // Monthly Wrapped: last month in one shareable, Story-sized card.
+  function monthWrappedData(offset){
+    const t = startOfToday();
+    const start = new Date(t.getFullYear(), t.getMonth() - offset, 1);
+    const key = isoLocal(start).slice(0,7);
+    const prevKey = isoLocal(new Date(start.getFullYear(), start.getMonth() - 1, 1)).slice(0,7);
+    const recv = k => state.income.filter(r=>r.status === "received" && String(r.date).startsWith(k));
+    const inc = recv(key), prevTotal = recv(prevKey).reduce((a,r)=>a + r.amount, 0);
+    const total = inc.reduce((a,r)=>a + r.amount, 0);
+    const byBrand = new Map(); inc.forEach(r=>byBrand.set(r.source, (byBrand.get(r.source)||0) + r.amount));
+    const brands = [...byBrand].sort((a,b)=>b[1]-a[1]);
+    const biggest = inc.reduce((m,r)=>r.amount > (m ? m.amount : 0) ? r : m, null);
+    const hist = receivedByMonth(13).filter(m=>m.key < key);
+    const bestEver = total > 0 && hist.length >= 2 && hist.every(m=>m.total < total);
+    return { key, month: start.toLocaleDateString("en-US", { month:"long" }), year: start.getFullYear(), total, entries: inc.length,
+      brands, deals: inc.filter(r=>/brand/i.test(r.type || "")).length, biggest,
+      change: prevTotal > 0 ? Math.round((total - prevTotal) / prevTotal * 100) : null, bestEver };
+  }
+  function wrappedDismissKey(k){ return "gigbooks_wrapped_seen_" + k; }
+  function renderHomeWrapped(){
+    const wrap = document.getElementById("homeWrapped");
+    if(!wrap) return;
+    const w = monthWrappedData(1);
+    let seen = false; try{ seen = localStorage.getItem(wrappedDismissKey(w.key)) === "1"; }catch(e){}
+    if(!w.entries || seen || startOfToday().getDate() > 14 || !isOwnWorkspace()){ wrap.innerHTML = ""; return; }
+    wrap.innerHTML = `<div class="card hw-card">
+      <div class="hw-text"><b>Your ${escapeHtml(w.month)} Wrapped is ready</b><span>${w.bestEver ? "Best month yet. " : ""}Share your month to your Story.</span></div>
+      <button type="button" class="btn-primary hw-go" data-month-wrapped="1">See it</button>
+      <button type="button" class="hw-x" data-wrapped-dismiss="${escapeHtml(w.key)}" aria-label="Hide for this month">×</button>
+    </div>`;
+  }
+  function wrappedRows(w, hide){
+    const rows = [];
+    if(w.brands[0]) rows.push(["Top payer", w.brands[0][0]]);
+    if(w.deals) rows.push(["Brand deals paid", String(w.deals)]);
+    if(w.change !== null) rows.push([`vs. the month before`, `${w.change >= 0 ? "+" : "−"}${Math.abs(w.change)}%`]);
+    if(!hide && w.biggest) rows.push(["Biggest payment", wholeMoney(w.biggest.amount)]);
+    return rows.slice(0, 4);
+  }
+  function openMonthWrapped(){
+    const w = monthWrappedData(1);
+    if(!w.entries){ showToast("Log some income and your monthly Wrapped will be ready."); return; }
+    let hide = false;
+    const draw = ()=>{
+      const big = hide ? `${w.entries} payment${w.entries === 1 ? "" : "s"}` : wholeMoney(w.total);
+      const sub = hide ? (w.bestEver ? "My best month yet" : "came in this month") : `earned from ${w.entries} payment${w.entries === 1 ? "" : "s"}`;
+      openSettingsModal(`<div class="wrapped mw">
+        <div class="wr-kicker">${escapeHtml(w.month)} ${w.year} · Wrapped</div>
+        <div class="wr-big">${escapeHtml(big)}</div>
+        <div class="wr-sub">${escapeHtml(sub)}${w.bestEver && !hide ? " · best month yet" : ""}</div>
+        <div class="wr-grid">${wrappedRows(w, hide).map(r=>`<div><span>${escapeHtml(r[0])}</span><b>${escapeHtml(r[1])}</b></div>`).join("")}</div>
+      </div>
+      <label class="mw-hide"><input type="checkbox" id="mwHide" ${hide ? "checked" : ""}> Hide dollar amounts</label>
+      <div class="modal-actions"><button type="button" class="btn-secondary" data-close-settings>Close</button><button type="button" class="btn-primary" id="mwShare">Share to Story</button></div>`);
+      document.getElementById("mwHide").addEventListener("change", e=>{ hide = e.target.checked; draw(); });
+      document.getElementById("mwShare").addEventListener("click", ()=>{
+        track("monthly_wrapped_shared");
+        shareStoryImage({ kicker:`${w.month} ${w.year} · Wrapped`, big, sub, badge: w.bestEver && !hide ? "Best month yet" : "", rows: wrappedRows(w, hide), file:`gigbooks-${w.key}-wrapped.png`, title:`My ${w.month} on GigBooks` })
+          .catch(()=>showToast("Couldn't make the image.", true));
+      });
+    };
+    draw();
+  }
+  function loadImg(src){ return new Promise(res=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = ()=>res(null); i.src = src; }); }
+  function fitFont(x, text, weight, size, maxW, family){
+    let s = size; do { x.font = `${weight} ${s}px ${family}`; s -= 4; } while(x.measureText(text).width > maxW && s > 24);
+  }
+  // Story-sized (1080x1920) card in the Glow up colors.
+  async function storyImage(o, noGiggy){
+    if(document.fonts && document.fonts.ready) await document.fonts.ready;
+    const F = "'Plus Jakarta Sans', Inter, Arial, sans-serif";
+    const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
+    const x = c.getContext("2d");
+    x.fillStyle = "#123821"; x.fillRect(0, 0, 1080, 1920);
+    x.fillStyle = "#1E4D2E"; x.beginPath(); x.arc(1080, 0, 520, 0, Math.PI * 2); x.fill();
+    const g = noGiggy ? null : await loadImg("assets/giggy.png");
+    if(g) x.drawImage(g, 90, 150, 132, 132);
+    x.fillStyle = "#C6F36B"; x.font = `700 34px ${F}`; x.fillText(o.kicker.toUpperCase(), 90, 400);
+    x.fillStyle = "#FFFFFF"; fitFont(x, o.big, 800, 190, 900, F); x.fillText(o.big, 84, 600);
+    x.fillStyle = "#C9D6CC"; x.font = `500 46px ${F}`; x.fillText(o.sub, 90, 690);
+    if(o.badge){
+      x.font = `800 30px ${F}`; const bw = x.measureText(o.badge).width + 56;
+      x.fillStyle = "#C6F36B"; x.beginPath(); x.roundRect ? x.roundRect(90, 722, bw, 60, 30) : x.rect(90, 722, bw, 60); x.fill();
+      x.fillStyle = "#123821"; x.fillText(o.badge, 118, 763);
+    }
+    o.rows.forEach((r, i)=>{
+      const y = 900 + i * 200;
+      x.fillStyle = "#1A4429"; x.beginPath(); x.roundRect ? x.roundRect(70, y - 70, 940, 170, 36) : x.rect(70, y - 70, 940, 170); x.fill();
+      x.fillStyle = "#C6F36B"; x.font = `700 28px ${F}`; x.fillText(r[0].toUpperCase(), 110, y);
+      x.fillStyle = "#FFFFFF"; fitFont(x, String(r[1]), 800, 58, 860, F); x.fillText(String(r[1]), 110, y + 70);
+    });
+    x.fillStyle = "#C6F36B"; x.beginPath(); x.roundRect ? x.roundRect(90, 1730, 420, 84, 42) : x.rect(90, 1730, 420, 84); x.fill();
+    x.fillStyle = "#123821"; x.font = `800 32px ${F}`; x.fillText("Made with GigBooks", 128, 1783);
+    try{
+      return await new Promise((res, rej)=>c.toBlob(b=>b ? res(b) : rej(new Error("no image")), "image/png"));
+    }catch(e){
+      // If the browser won't export a canvas holding Giggy's picture, make it without him.
+      if(!noGiggy) return storyImage(o, true);
+      throw e;
+    }
+  }
+  async function shareStoryImage(o){
+    const blob = await storyImage(o);
+    const file = new File([blob], o.file, { type:"image/png" });
+    if(navigator.canShare && navigator.canShare({ files:[file] })){
+      try{ await navigator.share({ files:[file], title:o.title }); return; }catch(e){ if(e && e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+    showToast("Image saved. Post it to your Story.");
+  }
+  document.addEventListener("click", e=>{
+    if(e.target.closest("[data-month-wrapped]")) openMonthWrapped();
+    if(e.target.closest("[data-home-deals]")) showView("pipeline");
+    const dm = e.target.closest("[data-wrapped-dismiss]");
+    if(dm){ try{ localStorage.setItem(wrappedDismissKey(dm.dataset.wrappedDismiss), "1"); }catch(err){} renderHomeWrapped(); }
+  });
+
+  // Celebrations: Giggy cheers (and a little confetti) when money lands.
+  const CHEERS = ["Ka-ching!", "Get that bag!", "Payday!", "Money moves!", "We love to see it!"];
+  function celebratePayment(source, amount){
+    if(!wittyOn() || !(amount > 0)) return;
+    const old = document.getElementById("giggyCheer"); if(old) old.remove();
+    const el = document.createElement("div");
+    el.id = "giggyCheer"; el.className = "giggy-cheer"; el.setAttribute("role", "status");
+    el.innerHTML = `<span class="giggy-av sm" aria-hidden="true"></span><span><b>${escapeHtml(pick(CHEERS))}</b> ${escapeHtml(source || "A payment")} paid you ${wholeMoney(amount)}.</span>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(()=>el.classList.add("on"));
+    setTimeout(()=>{ el.classList.remove("on"); setTimeout(()=>el.remove(), 400); }, 4200);
+    if(!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) confettiBurst();
+  }
+  function confettiBurst(){
+    const c = document.createElement("canvas");
+    c.className = "confetti-layer"; c.setAttribute("aria-hidden", "true");
+    c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
+    const x = c.getContext("2d"), colors = ["#C6F36B","#123821","#FF7A59","#FFD45C","#7FE3C4"];
+    const bits = Array.from({ length: 110 }, ()=>({ x: c.width / 2 + (Math.random() - .5) * 120, y: c.height * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4,
+      w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .4, col: colors[Math.floor(Math.random() * colors.length)] }));
+    const t0 = performance.now();
+    const step = now=>{
+      const t = now - t0; x.clearRect(0, 0, c.width, c.height);
+      bits.forEach(b=>{ b.vy += .38; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        x.save(); x.globalAlpha = Math.max(0, 1 - t / 1800); x.translate(b.x, b.y); x.rotate(b.r); x.fillStyle = b.col; x.fillRect(-b.w/2, -b.h/2, b.w, b.h); x.restore(); });
+      if(t < 1800) requestAnimationFrame(step); else c.remove();
+    };
+    requestAnimationFrame(step);
   }
   document.addEventListener("click", e=>{
     const p = e.target.closest("[data-home-period]");
@@ -12126,6 +12373,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     if(error) return false;
     state.income.unshift({ id:data.id, date:data.date, source:data.source, glyph:data.glyph, type:data.type, status:data.status, amount:Number(data.amount), projectId:null });
     track("first_transaction_added", { source:"manual" });
+    celebratePayment(data.source, Number(data.amount));
     return true;
   }
   async function quickAddExpense(name, amount){

@@ -93,6 +93,13 @@ In **Supabase → Edge Functions → Secrets**, add:
 
 Going live is only a secret change: swap `PLAID_SECRET` and set `PLAID_ENV` to `production`. No code changes.
 
+**Banks with their own login page (Chase, Capital One, Wells Fargo…).** These send people to the bank's site or app and back. Before going live:
+1. In the Plaid dashboard, under **Developers → API → Allowed redirect URIs**, add `https://gigbooks.biz/`.
+2. Add the secret `PLAID_REDIRECT_URI` = `https://gigbooks.biz/`.
+3. Finish Plaid's OAuth registration (dashboard → OAuth institutions) so those banks are enabled.
+
+The app saves the Plaid session before the bank login and picks it back up when the person returns (`?oauth_state_id=…`).
+
 ### Run the migration
 Run `migrations/20261211_bank_sync.sql` in the SQL editor (safe to run more than once).
 

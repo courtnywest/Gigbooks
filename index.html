@@ -6323,9 +6323,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
       showToast("Couldn't start the bank connection.", true);
       return;
     }
+    // Banks like Chase send people to their own login page and back here;
+    // keep the token so the connection can pick up where it left off.
+    try{ sessionStorage.setItem(PLAID_TOKEN_KEY, data.linkToken); }catch(e){}
+    openPlaidLink(data.linkToken, null);
+  }
+  const PLAID_TOKEN_KEY = "gigbooks_plaid_link_token";
+  function openPlaidLink(token, receivedRedirectUri){
     const handler = window.Plaid.create({
-      token: data.linkToken,
+      token,
+      ...(receivedRedirectUri ? { receivedRedirectUri } : {}),
       onSuccess: async (public_token, metadata) => {
+        try{ sessionStorage.removeItem(PLAID_TOKEN_KEY); }catch(e){}
         const { data: exData, error: exErr } = await sb.functions.invoke("plaid-exchange-token", {
           body: { publicToken: public_token, institutionName: metadata && metadata.institution ? metadata.institution.name : null, institutionId: metadata && metadata.institution ? metadata.institution.institution_id : null }
         });
@@ -6336,9 +6345,23 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
         const firstBatch = exData && exData.added ? ` ${exData.added} transaction${exData.added===1?"":"s"} ready to review.` : " Transactions can take a few minutes to arrive; use Sync now to check.";
         showToast(`Connected${exData && exData.institutionName ? " to " + exData.institutionName : ""}.${firstBatch}`);
       },
-      onExit: () => {}
+      onExit: () => { try{ sessionStorage.removeItem(PLAID_TOKEN_KEY); }catch(e){} }
     });
     handler.open();
+  }
+  // Coming back from a bank's own login page (?oauth_state_id=…): finish connecting.
+  async function resumePlaidOAuth(){
+    const params = new URLSearchParams(location.search);
+    if(!params.get("oauth_state_id")) return;
+    let token = null; try{ token = sessionStorage.getItem(PLAID_TOKEN_KEY); }catch(e){}
+    const here = location.href;
+    params.delete("oauth_state_id");
+    const q = params.toString();
+    history.replaceState({}, "", location.pathname + (q ? "?" + q : "") + location.hash);
+    if(!token){ showToast("Your bank connection timed out. Please try connecting again.", true); return; }
+    try{ await loadPlaidScript(); }catch(e){ showToast("Couldn't load Plaid. Check your connection and try again.", true); return; }
+    showView("bank");
+    openPlaidLink(token, here);
   }
 
   function bankReconciliationTotals(){
@@ -10425,6 +10448,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
   async function loadBilling(){
     if(billingLoaded || !currentUser || !isOwnWorkspace()) return;
     billingLoaded = true;
+    resumePlaidOAuth();
     const { data, error } = await sb.from("billing").select("*").eq("user_id", currentUser.id).maybeSingle();
     if(error){ billing.live = false; return; }
     billing = { live:true, plan:(data && data.plan) || "free", proUntil:data && data.pro_until, status:data && data.subscription_status,

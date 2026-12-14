@@ -15,6 +15,9 @@ Deno.serve(async (req) => {
       transactions: { days_requested: 730 },
       country_codes: ["US"],
       language: "en",
+      // Where banks that use their own login page (Chase, Capital One, …) send people back.
+      // Must also be listed under Allowed redirect URIs in the Plaid dashboard.
+      ...(Deno.env.get("PLAID_REDIRECT_URI") ? { redirect_uri: Deno.env.get("PLAID_REDIRECT_URI") } : {}),
     });
     return json({ linkToken: data.link_token });
   } catch (e) {

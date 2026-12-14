@@ -9,7 +9,7 @@ Run each file in `migrations/` once, in order, in **Supabase → SQL Editor**:
 | File | Switches on |
 | --- | --- |
 | `20261030_rate_benchmarks_and_referrals.sql` | Rate benchmarks, invite counts |
-| `20261102_billing_and_card_payments.sql` | Free / Pro plans, card payments on invoices |
+| `20261102_billing_and_card_payments.sql` | Free / Pro plans (its card-payment columns are unused) |
 | `20261103_product_events.sql` | First-party product analytics (no financial details) |
 | `20261106_app_errors.sql` | Error reports when something breaks (no financial details) |
 | `20261211_bank_sync.sql` | Bank sync through Plaid (see section 7) |
@@ -25,8 +25,7 @@ In the Stripe dashboard, create a product **GigBooks Pro** with one recurring pr
 
 Copy its price ID (`price_…`).
 
-### Connect (card payments on invoices)
-In **Settings → Connect**, turn on Connect with **Express** accounts. Card payments are part of Pro and GigBooks takes no application fee; only Stripe's own processing fee applies.
+GigBooks only uses Stripe to charge for Pro. It does not process payments for creators: they add their own payment links (PayPal, Venmo, their own Stripe link and so on) under Settings → Getting paid.
 
 ### Customer portal
 In **Settings → Billing → Customer portal**, turn the portal on and allow cancelling.
@@ -49,18 +48,10 @@ supabase functions deploy billing
 ```
 
 ```bash
-supabase functions deploy stripe-connect
-```
-
-```bash
-supabase functions deploy pay-invoice --no-verify-jwt
-```
-
-```bash
 supabase functions deploy stripe-webhook --no-verify-jwt
 ```
 
-`pay-invoice` and `stripe-webhook` are called by people and services that aren't signed in to GigBooks (the brand paying, and Stripe), so they skip the sign-in check. `pay-invoice` only works with an invoice's unguessable token, and `stripe-webhook` verifies Stripe's signature on every request.
+`stripe-webhook` is called by Stripe, which isn't signed in to GigBooks, so it skips the sign-in check and verifies Stripe's signature on every request instead.
 
 ## 5. Stripe webhook
 
@@ -68,7 +59,6 @@ In **Developers → Webhooks**, add an endpoint:
 
 - URL: `https://<your-project>.supabase.co/functions/v1/stripe-webhook`
 - Events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
-- Turn on **Listen to events on Connected accounts** and add `account.updated`
 
 Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
 
@@ -83,12 +73,10 @@ if (!pro) return json({ error: "This is a Pro feature." }, 402);
 
 ## Test it end to end
 
-1. Use Stripe test keys (`sk_test_…`) and test prices.
-2. In GigBooks, open **Settings → Business → Getting paid → Card payments → Set up**, and finish Stripe's test onboarding.
-3. Download an invoice. It now has a **Card or bank** link.
-4. Open the link and pay with card `4242 4242 4242 4242`.
-5. The invoice should switch to Paid, and the payment should appear under Income.
-6. Upgrade from **Settings → Account → Plan & billing** with the same test card.
+1. Use Stripe test keys (`sk_test_…`) and a test price.
+2. Sign up a fresh account (new accounts start on the 14-day trial).
+3. Upgrade from **Settings → Account → Plan & billing** with card `4242 4242 4242 4242`.
+4. The plan should switch to Pro; **Manage billing** opens Stripe's customer portal.
 
 ## 7. Bank sync (Plaid)
 

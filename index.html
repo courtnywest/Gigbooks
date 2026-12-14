@@ -2374,7 +2374,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
       <div class="pt-col pro">
         <div class="pt-name">Pro</div>
         <div class="pt-price">$12/month</div>
-        <p>Everything in GigBooks, nothing held back: bank sync, unlimited invoices emailed for you, card payments, and Giggy for any question.</p>
+        <p>Everything in GigBooks, nothing held back: bank sync, unlimited invoices emailed for you, and Giggy for any question.</p>
       </div>
       <div class="pt-foot"><b>One plan, $12 a month, with everything included. No tiers, no add-ons, no fees on your payments.</b><br>Every account starts with 14 days of Pro, no card needed. <a href="#" data-auth-nav="pricing">Compare plans</a></div>
     </div>
@@ -2540,7 +2540,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Everything in Free</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Bank sync and income spotted in your email</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Unlimited invoices, emailed for you</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Card payments on invoices, with no GigBooks fee</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Ask Giggy anything, plus the Contract Reader</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Media kit and rate benchmarks</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Accountant package and team access</li>
@@ -10394,7 +10393,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
   const TRIAL_DAYS = 14;
   const FREE_INVOICES_PER_MONTH = 3;
   const PRO_FEATURES = {
-    bank:"Bank sync", gmail:"Income detection from Gmail", cardpay:"Card payments on invoices", ask:"Ask Giggy", contract:"Contract Reader",
+    bank:"Bank sync", gmail:"Income detection from Gmail", ask:"Ask Giggy", contract:"Contract Reader",
     email:"Emailing invoices from GigBooks", invoices:"Unlimited invoices", mediakit:"Media kit",
     benchmarks:"Rate benchmarks", acctpack:"Accountant package", team:"Team & accountant access"
   };
@@ -10439,7 +10438,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     if(!b && !st) return;
     if(b === "success"){ showToast("Welcome to Pro! It can take a few seconds to switch on."); track("pro_upgrade_completed"); }
     if(b === "cancel") showToast("No worries. You're still on your current plan.");
-    if(st) refreshConnectStatus(true);
     params.delete("billing"); params.delete("stripe");
     const q = params.toString();
     history.replaceState({}, "", location.pathname + (q ? "?" + q : "") + location.hash);
@@ -10466,7 +10464,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
         <ul class="upg-list">
           <li>Bank sync and income spotted in your email</li>
           <li>Unlimited invoices, emailed for you</li>
-          <li>Card payments on invoices, with no GigBooks fee</li>
           <li>Ask Giggy and the Contract Reader</li>
           <li>Media kit, rate benchmarks and the accountant package</li>
           <li>Invite your accountant</li>
@@ -10503,32 +10500,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     });
   }
 
-  /* ---------- Card payments through Stripe Connect ---------- */
-  async function refreshConnectStatus(announce){
-    const d = await callBilling("stripe-connect", { action:"status" });
-    if(!d) return;
-    billing.chargesEnabled = !!d.chargesEnabled; billing.accountId = d.accountId || billing.accountId;
-    if(announce) showToast(billing.chargesEnabled ? "Card payments are on. Every invoice now has a pay-by-card link." : "Almost there. Stripe still needs a few details from you.");
-  }
-  async function startConnect(){
-    if(!requirePro("cardpay")) return;
-    const d = await callBilling("stripe-connect", { action:"onboard", returnUrl: location.origin + location.pathname });
-    if(d && d.url) location.href = d.url;
-  }
-  function cardPayUrl(payToken){
-    return billing.live && billing.chargesEnabled && isPro() && payToken ? `${SUPABASE_URL}/functions/v1/pay-invoice?t=${encodeURIComponent(payToken)}` : null;
-  }
-  function connectBlockHtml(){
-    if(!billing.live) return "";
-    return `<div class="connect-box">
-      <div><b>Card payments</b><div class="sa-sub">${billing.chargesEnabled
-        ? "On. Invoices include a pay-by-card link, and paid invoices are marked paid and logged as income automatically."
-        : `Let brands pay by card or bank. Stripe's own fee applies; GigBooks adds none.${isPro() ? "" : " Included with Pro."} Payments are marked paid for you.`}</div></div>
-      <button type="button" class="pack-btn${billing.chargesEnabled ? "" : " primary"}" id="connectStripe">${billing.chargesEnabled ? "Stripe settings" : billing.accountId ? "Finish setup" : "Set up"}</button>
-    </div>`;
-  }
-  document.addEventListener("click", e=>{ if(e.target.closest("#connectStripe")) startConnect(); });
-
   /* ============================================================
      Growth & automation: get paid, reminders, rate benchmarks,
      receipt scanning, media kit, sharing and invites, Giggy's note
@@ -10540,8 +10511,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     const h = payHandles(), amt = Number(amount||0).toFixed(2), n = encodeURIComponent(note || "");
     const clean = v => String(v||"").trim().replace(/^[@$]/, "");
     const out = [];
-    const card = cardPayUrl(payToken);
-    if(card) out.push({ label:"Card or bank", url:card });
     if(clean(h.link) && /^https:\/\//i.test(String(h.link).trim())) out.push({ label:"Pay online", url:String(h.link).trim() });
     if(clean(h.paypal)) out.push({ label:"PayPal", url:`https://www.paypal.me/${encodeURIComponent(clean(h.paypal))}/${amt}` });
     if(clean(h.venmo)) out.push({ label:"Venmo", url:`https://venmo.com/?txn=pay&recipients=${encodeURIComponent(clean(h.venmo))}&amount=${amt}&note=${n}` });
@@ -10569,7 +10538,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     const h = payHandles();
     const f = (id, label, val, ph, hint) => `<div class="field"><label>${escapeHtml(label)}${hint ? ` <span class="field-hint">${hint}</span>` : ""}</label><input id="${id}" value="${escapeHtml(val||"")}" placeholder="${ph}"></div>`;
     openSettingsModal(`<h2>Getting paid</h2>
-      ${connectBlockHtml()}
       <p class="settings-note">Add any of these and every invoice and payment reminder gets "pay now" links with the amount filled in. Brands pay in one tap.</p>
       ${f("gpLink","Payment link", h.link, "https://buy.stripe.com/…", "Stripe, Square or any https link")}
       ${f("gpPaypal","PayPal.me username", h.paypal, "yourname")}

@@ -1,4 +1,5 @@
-// Stripe webhook: marks invoices paid (and logs the income), and keeps Pro status in sync.
+// Stripe webhook: keeps each account's Pro subscription status in sync.
+// GigBooks does not process payments for creators; they manage their own.
 // Deploy with --no-verify-jwt. Stripe signs every request; we verify that signature instead.
 import { admin, cryptoProvider, stripe } from "../_shared/stripe.ts";
 
@@ -18,20 +19,6 @@ Deno.serve(async (req) => {
     switch (event.type) {
       case "checkout.session.completed": {
         const s = event.data.object;
-        if (s.mode === "payment" && s.metadata?.kind === "invoice" && s.payment_status === "paid") {
-          // Only the first delivery flips the status, so a retried webhook can't log the income twice.
-          const { data: updated } = await admin.from("invoices")
-            .update({ status: "paid", paid_at: new Date().toISOString() })
-            .eq("id", s.metadata.invoice_id).neq("status", "paid")
-            .select("user_id, client_name, total");
-          const inv = updated?.[0];
-          if (inv) {
-            await admin.from("income").insert({
-              user_id: inv.user_id, date: new Date().toISOString().slice(0, 10), source: inv.client_name,
-              glyph: "💳", type: "Invoice Payment", status: "received", amount: inv.total,
-            });
-          }
-        }
         if (s.mode === "subscription" && s.client_reference_id) {
           await admin.from("billing").upsert({
             user_id: s.client_reference_id, plan: "pro", subscription_status: "active",
@@ -48,12 +35,6 @@ Deno.serve(async (req) => {
           plan: PRO_STATUSES.includes(status) ? "pro" : "free",
           subscription_status: status, stripe_subscription_id: sub.id, updated_at: new Date().toISOString(),
         }).eq("stripe_customer_id", sub.customer);
-        break;
-      }
-      case "account.updated": {
-        const acct = event.data.object;
-        await admin.from("billing").update({ charges_enabled: !!acct.charges_enabled, updated_at: new Date().toISOString() })
-          .eq("stripe_account_id", acct.id);
         break;
       }
     }

@@ -10389,7 +10389,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
      Billing state lives in the `billing` table, which only the server
      writes. Until that table exists, everyone gets every feature.
      ============================================================ */
-  const PRO_PRICE = { month:12 };
+  const PRO_PRICE = { month:12, year:135 };
   const TRIAL_DAYS = 14;
   const FREE_INVOICES_PER_MONTH = 3;
   const PRO_FEATURES = {
@@ -10455,12 +10455,20 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
   }
   function openUpgrade(feature){
     const p = planInfo();
-    const interval = "month";
+    let interval = "month";
+    // The Giggy panel sits above modals; close it so the sheet can be clicked.
+    if(typeof closeGiggy === "function") closeGiggy();
     const render = ()=>{
+      const yearly = interval === "year";
+      const save = Math.round((1 - PRO_PRICE.year / (PRO_PRICE.month * 12)) * 100);
       openSettingsModal(`<div class="upg">
         <div class="upg-kicker">GigBooks Pro</div>
         <h2>${feature && PRO_FEATURES[feature] ? `${escapeHtml(PRO_FEATURES[feature])} is a Pro feature` : "Let GigBooks do the busywork"}</h2>
-        <div class="upg-price">$${PRO_PRICE.month}<span>/month, everything included</span></div>
+        <div class="upg-toggle" role="group" aria-label="Billing period">
+          <button type="button" data-interval="month" class="${yearly ? "" : "on"}" aria-pressed="${!yearly}">Monthly</button>
+          <button type="button" data-interval="year" class="${yearly ? "on" : ""}" aria-pressed="${yearly}">Yearly, save ${save}%</button>
+        </div>
+        <div class="upg-price">$${yearly ? PRO_PRICE.year : PRO_PRICE.month}<span>${yearly ? "/year, everything included" : "/month, everything included"}</span></div>
         <ul class="upg-list">
           <li>Bank sync and income spotted in your email</li>
           <li>Unlimited invoices, emailed for you</li>
@@ -10471,6 +10479,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
         <button type="button" class="btn-primary upg-go" id="upgGo">${p.kind === "free" ? "Upgrade to Pro" : "Continue with Pro"}</button>
         <div class="sa-sub" style="text-align:center;margin-top:10px;">Cancel anytime. Your books stay yours either way.</div>
       </div>`);
+      document.querySelectorAll(".upg-toggle [data-interval]").forEach(b=>b.addEventListener("click", ()=>{
+        if(b.dataset.interval !== interval){ interval = b.dataset.interval; render(); }
+      }));
       document.getElementById("upgGo").addEventListener("click", async e=>{
         e.target.disabled = true;
         track("pro_upgrade_started", { interval });

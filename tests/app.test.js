@@ -110,7 +110,29 @@ test("Free accounts see the upgrade sheet for Pro features", async () => {
   await page.waitForSelector(".upg");
   assert.match(await page.textContent(".upg h2"), /Ask Giggy is a Pro feature/);
   assert.match(await page.textContent(".upg-price"), /\$12\/month, everything included/);
-  assert.equal(await page.$(".upg-toggle"), null); // one plan, no monthly/yearly choice
+  assert.match(await page.textContent(".upg-toggle .on"), /Monthly/); // monthly is the default
+});
+
+test("the upgrade sheet offers yearly at $135 and sends the chosen interval to checkout", async () => {
+  // Checkout returns no url, so the page stays put and we can read what was sent.
+  const page = await openApp({ missingTables: [], tables: { billing: [] }, functions: { billing: { url: null } } });
+  await askAi(page);
+  await page.waitForSelector(".upg");
+  await page.click('.upg-toggle [data-interval="year"]');
+  assert.match(await page.textContent(".upg-price"), /\$135\/year, everything included/);
+  assert.match(await page.textContent(".upg-toggle .on"), /Yearly, save 6%/); // 135 vs 12 x 12 = 144
+  await page.click("#upgGo");
+  await page.waitForFunction(() => (window.__invokes || []).some(c => c.name === "billing"));
+  const yearCall = await page.evaluate(() => window.__invokes.find(c => c.name === "billing").body);
+  assert.equal(yearCall.action, "checkout");
+  assert.equal(yearCall.interval, "year");
+  // Switching back really switches back.
+  await page.click('.upg-toggle [data-interval="month"]');
+  assert.match(await page.textContent(".upg-price"), /\$12\/month/);
+  await page.click("#upgGo");
+  await page.waitForFunction(() => window.__invokes.filter(c => c.name === "billing").length === 2);
+  const monthCall = await page.evaluate(() => window.__invokes.filter(c => c.name === "billing")[1].body);
+  assert.equal(monthCall.interval, "month");
 });
 
 test("pricing everywhere says one plan at $12 a month, with no fees on payments", async () => {

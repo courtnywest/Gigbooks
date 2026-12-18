@@ -4,7 +4,7 @@
   const F = window.__FIXTURE || {};
   const tables = F.tables || {};
   const user = Object.assign({ id:"11111111-2222-3333-4444-555555555555", email:"creator@example.com",
-    user_metadata:{ full_name:"Test Creator" }, created_at:"2025-01-01T00:00:00Z" }, F.user || {});
+    user_metadata:{ full_name:"Test Creator", terms_version:"2026-11" }, created_at:"2025-01-01T00:00:00Z" }, F.user || {});
   const ok = (data) => Promise.resolve({ data: data === undefined ? {} : data, error:null });
 
   function query(table){
@@ -42,8 +42,8 @@
       getSession: () => ok({ session: F.loggedOut ? null : { user } }),
       getUser: () => ok({ user }),
       onAuthStateChange: () => ({ data:{ subscription:{ unsubscribe(){} } } }),
-      mfa: { getAuthenticatorAssuranceLevel: () => ok({ currentLevel:"aal1", nextLevel:"aal1" }), listFactors: () => ok({ totp:[], all:[] }) },
-      signOut: ok, signInWithPassword: ok, signUp: ok, resetPasswordForEmail: ok, updateUser: ok
+      mfa: { getAuthenticatorAssuranceLevel: () => ok(F.aal || { currentLevel:"aal1", nextLevel:"aal1" }), listFactors: () => ok({ totp:[], all:[] }) },
+      signOut: ok, signInWithPassword: ok, signUp: (args) => { window.__signUp = args; return ok({ user, session:null }); }, resetPasswordForEmail: ok, updateUser: (args) => { (window.__updateUser = window.__updateUser || []).push(args); return ok({ user }); }
     }
   }; } };
 })();

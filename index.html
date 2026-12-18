@@ -1098,6 +1098,10 @@ select.select-btn{
 .authform h2{font-family:var(--font-serif);font-size:22px;margin:0 0 4px;color:var(--ink-900);}
 .authform > p{font-size:13px;color:var(--ink-500);margin:0 0 22px;}
 .authform .field{margin-bottom:16px;}
+.terms-check{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--ink-600);margin:4px 0 16px;cursor:pointer;}
+.terms-check input{margin-top:2px;width:16px;height:16px;flex:none;accent-color:var(--green-700, #14532d);}
+.terms-check a{color:inherit;text-decoration:underline;}
+#termsGateAgree:disabled{opacity:.45;cursor:not-allowed;}
 .authform .field label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-700);margin-bottom:6px;}
 .authform .field-input-wrap{position:relative;}
 .authform input[type="text"],.authform input[type="email"],.authform input[type="password"],.authform select{
@@ -2665,6 +2669,10 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
               <option>Other</option>
             </select>
           </div>
+          <label class="terms-check">
+            <input type="checkbox" name="terms" id="signupTerms" value="yes">
+            <span>I agree to the <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a>, including how GigBooks collects, processes and stores my financial data.</span>
+          </label>
           <button type="submit" class="btn-primary">Create Account</button>
           <div class="divider">Or continue with</div>
           <button type="button" class="btn-social" data-social="google"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.92l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.73-4.95H1.26v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28v-3.1H1.26A12 12 0 0 0 0 12c0 1.94.46 3.77 1.26 5.38l4.01-3.1z"/><path fill="#EA4335" d="M12 4.77c1.77 0 3.35.61 4.6 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.26 6.62l4.01 3.1C6.22 6.88 8.87 4.77 12 4.77z"/></svg>Continue with Google</button>
@@ -6310,8 +6318,28 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     if(note) note.style.display = state.bankConnections.length ? "none" : "";
   }
 
+  // Connecting a bank needs a session signed in with 2FA. The server checks this
+  // too (plaid-link-token refuses anything below aal2); this just explains it first.
+  async function bankMfaReady(){
+    const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(error || !data) return true; // the server still enforces it
+    if(data.currentLevel === "aal2") return true;
+    if(data.nextLevel === "aal2"){ ensureMfaVerified(); return false; } // enrolled, not verified this session
+    openSettingsModal(`
+      <h2>Turn on two-factor authentication first</h2>
+      <p style="font-size:13.5px;color:var(--ink-600);line-height:1.5;">To keep bank data safe, GigBooks asks for a code from an authenticator app before you connect a bank. It takes about a minute to set up.</p>
+      <div class="settings-form-actions">
+        <button type="button" class="btn-secondary" data-close-settings>Not now</button>
+        <button type="button" class="btn-primary" id="bankMfaSetupBtn">Set up 2FA</button>
+      </div>
+    `);
+    document.getElementById("bankMfaSetupBtn").addEventListener("click", ()=> renderSecuritySettings());
+    return false;
+  }
+
   async function startPlaidConnect(){
     if(!requirePro("bank")) return;
+    if(!(await bankMfaReady())) return;
     try{
       await loadPlaidScript();
     }catch(e){
@@ -7121,7 +7149,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
   function normalizeUser(su){
     if(!su) return null;
     const name = (su.user_metadata && su.user_metadata.full_name) || (su.email ? su.email.split("@")[0] : "there");
-    return { id: su.id, email: su.email, name, createdAt: su.created_at || null };
+    const meta = su.user_metadata || {};
+    return { id: su.id, email: su.email, name, createdAt: su.created_at || null, termsVersion: meta.terms_version || null };
   }
 
   const authPages = document.querySelectorAll(".authpage");
@@ -7196,12 +7225,65 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     showAuthScreen("login");
   });
 
+  /* ---- Consent to the Terms of Service and Privacy Policy ----
+     Recorded on the account (terms_accepted_at + terms_version). Bump TERMS_VERSION
+     whenever the Terms or Privacy Policy change materially: everyone is asked again. */
+  const TERMS_VERSION = "2026-11";
+  const TERMS_PENDING_KEY = "gb_terms_pending";
+  function termsAcceptance(at){ return { terms_accepted_at: at || new Date().toISOString(), terms_version: TERMS_VERSION }; }
+  async function recordTermsAcceptance(user, at){
+    const { error } = await sb.auth.updateUser({ data: termsAcceptance(at) });
+    if(!error) user.termsVersion = TERMS_VERSION;
+    return !error;
+  }
+  async function ensureTermsAccepted(user){
+    if(user.termsVersion === TERMS_VERSION) return;
+    let pendingAt = null;
+    try{ pendingAt = localStorage.getItem(TERMS_PENDING_KEY); localStorage.removeItem(TERMS_PENDING_KEY); }catch(_){}
+    // Ticked the box on the sign-up page, then went through Google.
+    if(pendingAt && await recordTermsAcceptance(user, pendingAt)) return;
+    if(document.getElementById("termsGate")) return;
+    const updated = !!user.termsVersion;
+    const gate = document.createElement("div");
+    gate.className = "modal-overlay open";
+    gate.id = "termsGate";
+    gate.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="termsGateTitle">
+      <h2 id="termsGateTitle">${updated ? "We've updated our terms" : "Before you continue"}</h2>
+      <p style="font-size:13.5px;color:var(--ink-600);line-height:1.5;">GigBooks stores and processes your financial information to run your books. Please review and agree to how we do that.</p>
+      <label class="terms-check">
+        <input type="checkbox" id="termsGateBox">
+        <span>I agree to the <a href="terms-of-service.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a>, including how GigBooks collects, processes and stores my financial data.</span>
+      </label>
+      <div class="field-error" id="termsGateError"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="termsGateSignOut">Sign out</button>
+        <button type="button" class="btn-primary" id="termsGateAgree" disabled>Agree and continue</button>
+      </div>
+    </div>`;
+    document.body.appendChild(gate);
+    const box = document.getElementById("termsGateBox"), agree = document.getElementById("termsGateAgree");
+    box.addEventListener("change", ()=>{ agree.disabled = !box.checked; });
+    agree.addEventListener("click", async ()=>{
+      agree.disabled = true;
+      if(await recordTermsAcceptance(user)){ gate.remove(); track("terms_accepted"); return; }
+      agree.disabled = false;
+      const err = document.getElementById("termsGateError");
+      err.textContent = "Couldn't save that. Please try again.";
+      err.classList.add("show");
+    });
+    document.getElementById("termsGateSignOut").addEventListener("click", async ()=>{
+      await sb.auth.signOut();
+      location.reload();
+    });
+  }
+
   async function enterApp(user){
     currentUser = user; // set early so the MFA gate (if it fires) has access to it
     const mfaSatisfied = await ensureMfaVerified();
     if(!mfaSatisfied) return; // the challenge screen takes over; it re-calls enterApp(user) itself on success
 
     authPages.forEach(p=> p.classList.remove("active"));
+    ensureTermsAccepted(user);
     activeWorkspaceOwnerId = user.id;
     activeWorkspaceRole = "owner";
     try{
@@ -7418,6 +7500,17 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     const original = btn.innerHTML;
     btn.addEventListener("click", async ()=>{
       if(btn.dataset.social === "google"){
+        // Signing up with Google from the sign-up page still needs the terms box.
+        if(btn.closest("#signupForm")){
+          const box = document.getElementById("signupTerms");
+          if(box && !box.checked){
+            const errEl = document.getElementById("signupError");
+            errEl.textContent = "Please agree to the Terms of Service and Privacy Policy to create your account.";
+            errEl.classList.add("show");
+            return;
+          }
+          try{ localStorage.setItem(TERMS_PENDING_KEY, new Date().toISOString()); }catch(_){}
+        }
         btn.disabled = true;
         const { error } = await sb.auth.signInWithOAuth({
           provider: "google",
@@ -7481,12 +7574,17 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
         errEl.classList.add("show");
         return;
       }
+      if(data.terms !== "yes"){
+        errEl.textContent = "Please agree to the Terms of Service and Privacy Policy to create your account.";
+        errEl.classList.add("show");
+        return;
+      }
       const submitBtn = signupForm.querySelector("button[type=submit]");
       if(submitBtn) submitBtn.disabled = true;
       const { data: authData, error } = await sb.auth.signUp({
         email: data.email.trim(),
         password: data.password,
-        options: { data: Object.assign({ full_name: data.name.trim(), role: data.role }, pendingReferral() ? { referred_by: pendingReferral() } : {}) }
+        options: { data: Object.assign({ full_name: data.name.trim(), role: data.role }, termsAcceptance(), pendingReferral() ? { referred_by: pendingReferral() } : {}) }
       });
       if(submitBtn) submitBtn.disabled = false;
       if(error){

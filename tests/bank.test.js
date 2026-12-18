@@ -65,3 +65,35 @@ test("a failed disconnect leaves the bank listed", async () => {
   assert.match(await toast(page), /Couldn't disconnect that account/);
   assert.ok(await page.$("[data-disconnect-bank=bc1]"));
 });
+
+test("coming back from a bank's own login page reopens Plaid Link with the saved token", async () => {
+  const page = await openApp(
+    { missingTables: [], tables: { bank_connection_status:[], bank_transactions:[], billing:[] } },
+    undefined,
+    { query: "?oauth_state_id=abc123", init: () => {
+      localStorage.setItem("gb_plaid_link_token", JSON.stringify({ token:"link-production-xyz", at:Date.now() }));
+      window.__plaidCreates = [];
+      window.Plaid = { create: (cfg) => { window.__plaidCreates.push({ token:cfg.token, receivedRedirectUri:cfg.receivedRedirectUri }); return { open(){} }; } };
+    } }
+  );
+  await page.waitForFunction(() => window.__plaidCreates.length === 1);
+  const call = await page.evaluate(() => window.__plaidCreates[0]);
+  assert.equal(call.token, "link-production-xyz");
+  assert.match(call.receivedRedirectUri, /oauth_state_id=abc123/);
+  assert.doesNotMatch(await page.evaluate(() => location.search), /oauth_state_id/); // URL cleaned up
+  assert.deepEqual(page.errors, []);
+});
+
+test("an expired saved Plaid token asks the person to connect again instead of opening Link", async () => {
+  const page = await openApp(
+    { missingTables: [], tables: { bank_connection_status:[], bank_transactions:[], billing:[] } },
+    undefined,
+    { query: "?oauth_state_id=abc123", init: () => {
+      localStorage.setItem("gb_plaid_link_token", JSON.stringify({ token:"old", at:Date.now() - 5*60*60*1000 }));
+      window.__plaidCreates = [];
+      window.Plaid = { create: (cfg) => { window.__plaidCreates.push(cfg); return { open(){} }; } };
+    } }
+  );
+  assert.match(await toast(page), /timed out/);
+  assert.equal(await page.evaluate(() => window.__plaidCreates.length), 0);
+});

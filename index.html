@@ -6323,9 +6323,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
       showToast("Couldn't start the bank connection.", true);
       return;
     }
+    // Banks that use their own login page (Chase, Capital One, …) send people back to
+    // GigBooks with ?oauth_state_id=…; Link must then reopen with this same token.
+    try{ localStorage.setItem(PLAID_TOKEN_KEY, JSON.stringify({ token:data.linkToken, at:Date.now() })); }catch(_){}
+    openPlaidLink({ token: data.linkToken });
+  }
+
+  const PLAID_TOKEN_KEY = "gb_plaid_link_token";
+  function openPlaidLink(opts){
     const handler = window.Plaid.create({
-      token: data.linkToken,
+      ...opts,
       onSuccess: async (public_token, metadata) => {
+        try{ localStorage.removeItem(PLAID_TOKEN_KEY); }catch(_){}
         const { data: exData, error: exErr } = await sb.functions.invoke("plaid-exchange-token", {
           body: { publicToken: public_token, institutionName: metadata && metadata.institution ? metadata.institution.name : null, institutionId: metadata && metadata.institution ? metadata.institution.institution_id : null }
         });
@@ -6336,9 +6345,32 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
         const firstBatch = exData && exData.added ? ` ${exData.added} transaction${exData.added===1?"":"s"} ready to review.` : " Transactions can take a few minutes to arrive; use Sync now to check.";
         showToast(`Connected${exData && exData.institutionName ? " to " + exData.institutionName : ""}.${firstBatch}`);
       },
-      onExit: () => {}
+      onExit: () => { try{ localStorage.removeItem(PLAID_TOKEN_KEY); }catch(_){} }
     });
     handler.open();
+  }
+
+  // Back from a bank's own login page: finish the connection in Link.
+  let plaidOauthHandled = false;
+  async function handlePlaidOauthReturn(){
+    if(plaidOauthHandled) return;
+    const params = new URLSearchParams(location.search);
+    if(!params.get("oauth_state_id")) return;
+    plaidOauthHandled = true;
+    const receivedRedirectUri = location.href;
+    params.delete("oauth_state_id");
+    const q = params.toString();
+    history.replaceState({}, "", location.pathname + (q ? "?" + q : "") + location.hash);
+    let saved = null;
+    try{ saved = JSON.parse(localStorage.getItem(PLAID_TOKEN_KEY) || "null"); }catch(_){}
+    // Link tokens last 4 hours.
+    if(!saved || !saved.token || Date.now() - saved.at > 4*60*60*1000){
+      showToast("Your bank connection timed out. Please connect it again.", true);
+      return;
+    }
+    try{ await loadPlaidScript(); }
+    catch(e){ showToast("Couldn't load Plaid — check your connection and try again.", true); return; }
+    openPlaidLink({ token: saved.token, receivedRedirectUri });
   }
 
   function bankReconciliationTotals(){
@@ -10430,6 +10462,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     billing = { live:true, plan:(data && data.plan) || "free", proUntil:data && data.pro_until, status:data && data.subscription_status,
       chargesEnabled:!!(data && data.charges_enabled), accountId:data && data.stripe_account_id };
     handleBillingReturn();
+    handlePlaidOauthReturn();
     renderNudges();
   }
   function handleBillingReturn(){
@@ -10447,6 +10480,10 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     const { data, error } = await sb.functions.invoke(fn, { body });
     if(error || !data || data.error){
       let msg = data && data.error;
+      // On an error status the server's message is in the response body, not in data.
+      if(!msg && error && error.context && typeof error.context.json === "function"){
+        try{ const body = await error.context.clone().json(); msg = body && body.error; }catch(_){}
+      }
       if(!msg && error && error.context && error.context.status === 404) msg = "Payments aren't switched on yet.";
       showToast(msg || "Something went wrong. Please try again.", true);
       return null;

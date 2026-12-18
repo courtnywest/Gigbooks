@@ -10474,7 +10474,11 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     params.delete("billing"); params.delete("stripe");
     const q = params.toString();
     history.replaceState({}, "", location.pathname + (q ? "?" + q : "") + location.hash);
-    if(b === "success") setTimeout(()=>{ billingLoaded = false; loadBilling(); }, 4000);
+    // Ask Stripe directly too, so Pro switches on even if a webhook is late or missed.
+    if(b === "success") setTimeout(async ()=>{
+      try{ await sb.functions.invoke("billing", { body:{ action:"sync" } }); }catch(_){}
+      billingLoaded = false; loadBilling();
+    }, 3000);
   }
   async function callBilling(fn, body){
     const { data, error } = await sb.functions.invoke(fn, { body });

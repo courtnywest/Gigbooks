@@ -185,3 +185,17 @@ test("on phones, no page scrolls sideways", async () => {
     assert.ok(wide <= 375, `${v} is ${wide}px wide`);
   }
 });
+
+test("returning from checkout welcomes you and asks Stripe directly for your subscription", async () => {
+  const page = await openApp(
+    { missingTables: [], tables: { billing: [] }, functions: { billing: { plan: "pro", status: "active" } } },
+    undefined,
+    { query: "?billing=success" }
+  );
+  await page.waitForSelector("#gbToast", { state: "visible" });
+  assert.match(await page.textContent("#gbToast"), /Welcome to Pro/);
+  assert.doesNotMatch(await page.evaluate(() => location.search), /billing=/); // URL cleaned up
+  await page.clock.runFor(3500);
+  await page.waitForFunction(() => (window.__invokes || []).some(c => c.name === "billing" && c.body && c.body.action === "sync"));
+  assert.deepEqual(page.errors, []);
+});
